@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PV Sizing — Photovoltaic (PV) System Sizing Calculator</title>
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f59e0b">
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js via CDN for interactive breakdown charts -->
@@ -1633,5 +1635,11 @@
       }, 2600);
     }
   </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
+
 </body>
 </html>
