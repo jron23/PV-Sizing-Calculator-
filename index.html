@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolarGrid Pro — Photovoltaic (PV) System Sizing Calculator</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN for interactive breakdown charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            solar: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+            },
+            slategrid: {
+              50: '#f8fafc',
+              100: '#f1f5f9',
+              200: '#e2e8f0',
+              700: '#334155',
+              800: '#1e293b',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Clean custom styling enhancements & print styles */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Subtle range slider styling */
+    input[type="range"] {
+      accent-color: #d97706;
+    }
+
+    /* Print-friendly stylesheet */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+      }
+      .border, .border-slate-200, .border-amber-200 {
+        border-color: #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-amber-200 selection:text-slate-900">
+
+  <!-- Top Navigation & Header Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Custom Solar Mark SVG -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+              SolarGrid <span class="text-amber-600">PV Sizer</span>
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+              Real-Time Engineering Estimator
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">
+            Photovoltaic Array, Inverter, Battery Bank &amp; Bill Offset Calculator
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons: Currency Toggle, Copy Report, Print -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Currency selector">
+          <button
+            type="button"
+            id="btn-currency-usd"
+            onclick="setCurrency('USD')"
+            class="px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-xs"
+          >
+            $ USD
+          </button>
+          <button
+            type="button"
+            id="btn-currency-php"
+            onclick="setCurrency('PHP')"
+            class="px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900"
+          >
+            ₱ PHP
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="copySummaryReport()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition cursor-pointer"
+          title="Copy summary text report"
+        >
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          <span class="hidden md:inline">Copy Report</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="window.print()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition cursor-pointer"
+          title="Print or save as PDF"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+          </svg>
+          <span class="hidden sm:inline">Print</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (replaces alert()) -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg border border-slate-700 flex items-center gap-3 text-sm font-medium transition-all">
+    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+    <span id="toast-message">Action completed</span>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Load KPI Summary Strip -->
+    <section aria-label="Load Summary Metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print-break-inside-avoid">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span>Daily Energy Load</span>
+          <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-daily-kwh" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0.00</span>
+          <span class="text-sm font-semibold text-amber-600">kWh/day</span>
+        </div>
+        <p id="kpi-daily-wh" class="mt-1 text-xs text-slate-500 font-medium">0 Wh / day total consumption</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span>Peak Running Load</span>
+          <span class="p-1.5 rounded-lg bg-sky-50 text-sky-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-peak-watts" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+          <span class="text-sm font-semibold text-slate-600">W</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500 font-medium">Sum of active appliance wattages</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span>Est. Surge Power</span>
+          <span class="p-1.5 rounded-lg bg-rose-50 text-rose-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-surge-watts" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+          <span class="text-sm font-semibold text-rose-600">W peak</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500 font-medium">Max starting/inductive surge demand</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-amber-200 bg-gradient-to-br from-amber-50/60 to-white shadow-xs">
+        <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-amber-800">
+          <span>Recommended PV Array</span>
+          <span class="p-1.5 rounded-lg bg-amber-100 text-amber-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-rec-kwp" class="text-2xl sm:text-3xl font-extrabold text-amber-700">0.00</span>
+          <span class="text-sm font-bold text-amber-800">kWp</span>
+        </div>
+        <p id="kpi-panel-count-sub" class="mt-1 text-xs text-amber-900/75 font-semibold">0 panels needed</p>
+      </div>
+    </section>
+
+    <!-- Primary Two-Column Layout: Left = Load Builder & System Config; Right = Sizing Outputs & Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (7 cols on lg): Appliance Load Builder + Solar & Battery Configuration -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 1. APPLIANCE / LOAD BUILDER CARD -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-break-inside-avoid">
+          <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 text-xs font-extrabold flex items-center justify-center">1</span>
+                Appliance &amp; Load Profile Builder
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Add appliances, adjust quantities, hours, and starting surge multipliers.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 self-start sm:self-auto no-print">
+              <button
+                type="button"
+                onclick="loadSampleHomePreset()"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer"
+              >
+                Sample Home
+              </button>
+              <button
+                type="button"
+                onclick="clearAllAppliances()"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer"
+              >
+                Clear All
+              </button>
+            </div>
+          </div>
+
+          <div class="p-5 sm:p-6 space-y-5">
+            <!-- Quick-Add Preset Buttons -->
+            <div class="no-print">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Quick-Add Common Appliances
+              </label>
+              <div id="preset-buttons-container" class="flex flex-wrap gap-1.5">
+                <!-- Populated dynamically by JS -->
+              </div>
+            </div>
+
+            <!-- Add / Edit Appliance Form -->
+            <form id="appliance-form" onsubmit="handleApplianceSubmit(event)" class="bg-slate-50 rounded-2xl p-4 border border-slate-200/90 space-y-3 no-print">
+              <div class="flex items-center justify-between">
+                <span id="form-mode-label" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Add Custom Appliance
+                </span>
+                <button
+                  type="button"
+                  id="cancel-edit-btn"
+                  onclick="resetApplianceForm()"
+                  class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div class="sm:col-span-5">
+                  <label for="app-name" class="block text-xs font-semibold text-slate-600 mb-1">Appliance Name</label>
+                  <input
+                    type="text"
+                    id="app-name"
+                    required
+                    placeholder="e.g., Split Inverter AC"
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="app-category" class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                  <select
+                    id="app-category"
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  >
+                    <option value="Lighting">Lighting</option>
+                    <option value="Cooling/HVAC">Cooling/HVAC</option>
+                    <option value="Kitchen">Kitchen</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Pump/Motor">Pump/Motor</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label for="app-qty" class="block text-xs font-semibold text-slate-600 mb-1">Qty</label>
+                  <input
+                    type="number"
+                    id="app-qty"
+                    min="1"
+                    max="500"
+                    step="1"
+                    value="1"
+                    required
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label for="app-watts" class="block text-xs font-semibold text-slate-600 mb-1">Watts (W)</label>
+                  <input
+                    type="number"
+                    id="app-watts"
+                    min="1"
+                    max="100000"
+                    step="1"
+                    value="100"
+                    required
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-4">
+                  <label for="app-hours" class="block text-xs font-semibold text-slate-600 mb-1">Daily Use (hrs/day)</label>
+                  <input
+                    type="number"
+                    id="app-hours"
+                    min="0.1"
+                    max="24"
+                    step="0.1"
+                    value="4"
+                    required
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+
+                <div class="sm:col-span-4">
+                  <label for="app-surge" class="block text-xs font-semibold text-slate-600 mb-1">
+                    Surge Multiplier <span class="text-slate-400 font-normal">(1.0x = resistive)</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="app-surge"
+                    min="1"
+                    max="10"
+                    step="0.1"
+                    value="1.0"
+                    required
+                    class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+
+                <div class="sm:col-span-4">
+                  <button
+                    type="submit"
+                    id="submit-appliance-btn"
+                    class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    <span id="submit-btn-text">Add Appliance</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Appliances Table / Responsive Cards -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-left">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="py-3 px-3 sm:px-4">Appliance</th>
+                    <th class="py-3 px-2 text-center">Qty</th>
+                    <th class="py-3 px-2 text-right">Watts</th>
+                    <th class="py-3 px-2 text-right">Hrs/Day</th>
+                    <th class="py-3 px-2 text-right">Surge</th>
+                    <th class="py-3 px-3 text-right">Wh/Day</th>
+                    <th class="py-3 px-3 text-right no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="appliance-table-body" class="divide-y divide-slate-100 text-sm bg-white">
+                  <!-- Populated dynamically by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. SOLAR & SYSTEM CONFIGURATION CARD -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-break-inside-avoid">
+          <div class="p-5 sm:p-6 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 text-xs font-extrabold flex items-center justify-center">2</span>
+              Solar &amp; System Configuration
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Configure solar insolation, architecture type, DC bus voltage, battery chemistry, and safety margins.
+            </p>
+          </div>
+
+          <div class="p-5 sm:p-6 space-y-6">
+            <!-- System Topology Selector -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                System Architecture Type
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  data-sys-type="grid-tied"
+                  onclick="setSystemType('grid-tied')"
+                  class="sys-type-btn p-3.5 rounded-xl border text-left transition cursor-pointer"
+                >
+                  <div class="font-bold text-sm text-slate-900">Grid-Tied</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Net metering, no battery bank required</div>
+                </button>
+                <button
+                  type="button"
+                  data-sys-type="hybrid"
+                  onclick="setSystemType('hybrid')"
+                  class="sys-type-btn p-3.5 rounded-xl border text-left transition cursor-pointer"
+                >
+                  <div class="font-bold text-sm text-slate-900">Hybrid Solar</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Grid + battery backup &amp; peak shaving</div>
+                </button>
+                <button
+                  type="button"
+                  data-sys-type="off-grid"
+                  onclick="setSystemType('off-grid')"
+                  class="sys-type-btn p-3.5 rounded-xl border text-left transition cursor-pointer"
+                >
+                  <div class="font-bold text-sm text-slate-900">Off-Grid</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Standalone battery autonomy</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Peak Sun Hours (PSH) & Region Presets -->
+            <div class="bg-amber-50/50 rounded-2xl p-4 border border-amber-200/70 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <label for="cfg-psh" class="block text-sm font-bold text-slate-900">
+                    Peak Sun Hours (PSH): <span id="psh-display-val" class="text-amber-700">4.8 hrs/day</span>
+                  </label>
+                  <p class="text-xs text-slate-600">Equivalent full-sun hours (1,000 W/m²) per day at your site.</p>
+                </div>
+                <input
+                  type="number"
+                  id="cfg-psh"
+                  min="1.5"
+                  max="9.0"
+                  step="0.1"
+                  value="4.8"
+                  oninput="syncPshFromInput(this.value)"
+                  class="w-24 px-3 py-1.5 text-sm font-bold bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <input
+                type="range"
+                id="cfg-psh-slider"
+                min="1.5"
+                max="8.5"
+                step="0.1"
+                value="4.8"
+                oninput="syncPshFromSlider(this.value)"
+                class="w-full cursor-pointer no-print"
+              />
+
+              <div class="flex flex-wrap gap-1.5 pt-1 no-print">
+                <button type="button" onclick="applyPshPreset(5.0)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-amber-100 text-slate-700 border border-amber-200 transition cursor-pointer">
+                  Tropical / PH (~5.0h)
+                </button>
+                <button type="button" onclick="applyPshPreset(5.5)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-amber-100 text-slate-700 border border-amber-200 transition cursor-pointer">
+                  Sunny / Arid (~5.5h)
+                </button>
+                <button type="button" onclick="applyPshPreset(4.0)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-amber-100 text-slate-700 border border-amber-200 transition cursor-pointer">
+                  Temperate (~4.0h)
+                </button>
+                <button type="button" onclick="applyPshPreset(3.0)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-amber-100 text-slate-700 border border-amber-200 transition cursor-pointer">
+                  Cloudy / High Lat (~3.0h)
+                </button>
+              </div>
+            </div>
+
+            <!-- Panel Wattage, System Efficiency, Inverter Margin -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="cfg-panel-watts" class="block text-xs font-bold text-slate-700 mb-1">
+                  Solar Panel Rating (W)
+                </label>
+                <input
+                  type="number"
+                  id="cfg-panel-watts"
+                  min="100"
+                  max="1000"
+                  step="5"
+                  value="580"
+                  oninput="recalculateAll()"
+                  class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <p class="text-[11px] text-slate-500 mt-1">e.g., 550W–580W monocrystalline</p>
+              </div>
+
+              <div>
+                <label for="cfg-efficiency" class="block text-xs font-bold text-slate-700 mb-1">
+                  System Efficiency (%)
+                </label>
+                <input
+                  type="number"
+                  id="cfg-efficiency"
+                  min="50"
+                  max="98"
+                  step="1"
+                  value="80"
+                  oninput="recalculateAll()"
+                  class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <p class="text-[11px] text-slate-500 mt-1">Accounts for wiring, temp &amp; inverter loss</p>
+              </div>
+
+              <div>
+                <label for="cfg-inverter-margin" class="block text-xs font-bold text-slate-700 mb-1">
+                  Inverter Headroom (%)
+                </label>
+                <input
+                  type="number"
+                  id="cfg-inverter-margin"
+                  min="5"
+                  max="100"
+                  step="5"
+                  value="25"
+                  oninput="recalculateAll()"
+                  class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <p class="text-[11px] text-slate-500 mt-1">Safety margin above peak/surge</p>
+              </div>
+            </div>
+
+            <!-- Battery Bank Settings (Shown prominently for Hybrid & Off-Grid, muted/optional for Grid-Tied) -->
+            <div id="battery-config-panel" class="rounded-2xl p-4 border border-slate-200 bg-slate-50/80 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Battery Bank &amp; Autonomy Settings</h3>
+                  <p id="battery-mode-note" class="text-xs text-slate-500">
+                    Used to calculate storage capacity (Ah &amp; kWh) for Hybrid &amp; Off-Grid systems.
+                  </p>
+                </div>
+                <span id="battery-active-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                  Active
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div>
+                  <label for="cfg-voltage" class="block text-xs font-bold text-slate-700 mb-1">
+                    System DC Voltage
+                  </label>
+                  <select
+                    id="cfg-voltage"
+                    onchange="recalculateAll()"
+                    class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <option value="12">12V DC</option>
+                    <option value="24">24V DC</option>
+                    <option value="48" selected>48V DC</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="cfg-chemistry" class="block text-xs font-bold text-slate-700 mb-1">
+                    Battery Chemistry
+                  </label>
+                  <select
+                    id="cfg-chemistry"
+                    onchange="handleChemistryChange()"
+                    class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <option value="lifepo4" selected>Lithium LiFePO4</option>
+                    <option value="agm">Lead-Acid / AGM</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="cfg-dod" class="block text-xs font-bold text-slate-700 mb-1">
+                    Max Depth of Discharge (%)
+                  </label>
+                  <input
+                    type="number"
+                    id="cfg-dod"
+                    min="20"
+                    max="95"
+                    step="5"
+                    value="80"
+                    oninput="recalculateAll()"
+                    class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label for="cfg-autonomy" class="block text-xs font-bold text-slate-700 mb-1">
+                    Autonomy Days
+                  </label>
+                  <input
+                    type="number"
+                    id="cfg-autonomy"
+                    min="0.5"
+                    max="10"
+                    step="0.5"
+                    value="1.5"
+                    oninput="recalculateAll()"
+                    class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (5 cols on lg): Sizing Results, Cost/Bill Offset Estimator, & Charts -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- 3. REAL-TIME SYSTEM SIZING OUTPUTS CARD -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-break-inside-avoid">
+          <div class="p-5 sm:p-6 border-b border-slate-100 bg-gradient-to-r from-slate-900 to-slate-800 text-white">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center">3</span>
+                System Sizing Results
+              </h2>
+              <span id="out-sys-mode-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 uppercase tracking-wide">
+                Hybrid
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1">
+              Calculated instantaneously from your load profile and configuration.
+            </p>
+          </div>
+
+          <div class="p-5 sm:p-6 space-y-4">
+            <!-- PV Array Sizing Box -->
+            <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-amber-800">PV Array &amp; Modules</div>
+                  <div class="mt-1 flex items-baseline gap-2">
+                    <span id="out-panel-count" class="text-2xl font-extrabold text-slate-900">0</span>
+                    <span id="out-panel-spec" class="text-sm font-semibold text-slate-700">× 580W panels</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-semibold text-amber-800">Actual Array</div>
+                  <div id="out-actual-kwp" class="text-lg font-extrabold text-amber-700">0.00 kWp</div>
+                </div>
+              </div>
+              <div class="mt-2.5 pt-2.5 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span>Raw Required: <strong id="out-raw-kwp" class="text-slate-800">0.00 kWp</strong></span>
+                <span>Est. Roof Area: <strong id="out-roof-area" class="text-slate-800">0.0 m² (0 ft²)</strong></span>
+              </div>
+            </div>
+
+            <!-- Inverter Sizing Box -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Recommended Inverter</div>
+                  <div class="mt-1 flex items-baseline gap-2">
+                    <span id="out-inverter-kw" class="text-2xl font-extrabold text-slate-900">0.0 kW</span>
+                    <span id="out-inverter-w" class="text-xs font-semibold text-slate-500">(0 W)</span>
+                  </div>
+                </div>
+                <span id="out-inverter-type" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200">
+                  Hybrid Pure Sine
+                </span>
+              </div>
+              <p id="out-inverter-note" class="mt-2 text-xs text-slate-600">
+                Sized for peak running + surge headroom.
+              </p>
+            </div>
+
+            <!-- Battery Bank Sizing Box -->
+            <div id="out-battery-card" class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-emerald-800">Battery Bank Capacity</div>
+                  <div class="mt-1 flex items-baseline gap-2">
+                    <span id="out-battery-ah" class="text-2xl font-extrabold text-slate-900">0 Ah</span>
+                    <span id="out-battery-v" class="text-sm font-bold text-emerald-700">@ 48V</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-semibold text-emerald-800">Total Storage</div>
+                  <div id="out-battery-kwh" class="text-base font-extrabold text-slate-900">0.00 kWh</div>
+                </div>
+              </div>
+              <div class="mt-2 text-xs text-slate-600 space-y-1">
+                <div>Usable Storage: <strong id="out-battery-usable-kwh" class="text-slate-800">0.00 kWh</strong> (at <span id="out-dod-label">80%</span> DoD)</div>
+                <div id="out-battery-config-tip" class="text-[11px] text-emerald-900/80 font-medium"></div>
+              </div>
+            </div>
+
+            <!-- Energy Generation Estimates -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Monthly Yield</div>
+                <div id="out-monthly-kwh" class="text-lg font-extrabold text-slate-900 mt-0.5">0 kWh</div>
+                <div class="text-[11px] text-slate-500">~30 days average</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Annual Yield</div>
+                <div id="out-annual-kwh" class="text-lg font-extrabold text-slate-900 mt-0.5">0 kWh</div>
+                <div class="text-[11px] text-slate-500">365 days estimated</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. COST & BILL OFFSET ESTIMATOR CARD -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-break-inside-avoid">
+          <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 text-xs font-extrabold flex items-center justify-center">4</span>
+                Cost &amp; Bill Offset Estimator
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Optional financial &amp; payback estimate.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none no-print">
+              <input
+                type="checkbox"
+                id="toggle-cost-estimator"
+                checked
+                onchange="toggleCostEstimator()"
+                class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+              />
+              <span class="text-xs font-bold text-slate-700">Show</span>
+            </label>
+          </div>
+
+          <div id="cost-estimator-body" class="p-5 sm:p-6 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="cfg-tariff" class="block text-xs font-bold text-slate-700 mb-1">
+                  Electricity Tariff (<span class="currency-symbol">$</span>/kWh)
+                </label>
+                <input
+                  type="number"
+                  id="cfg-tariff"
+                  min="0.01"
+                  max="100"
+                  step="0.01"
+                  value="0.18"
+                  oninput="recalculateAll()"
+                  class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label for="cfg-cost-per-kwp" class="block text-xs font-bold text-slate-700 mb-1">
+                  Installed Cost (<span class="currency-symbol">$</span>/kWp)
+                </label>
+                <input
+                  type="number"
+                  id="cfg-cost-per-kwp"
+                  min="50"
+                  max="500000"
+                  step="10"
+                  value="1350"
+                  oninput="recalculateAll()"
+                  class="w-full px-3 py-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 pt-1">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-bold text-slate-500 uppercase">Est. CapEx</div>
+                <div id="out-est-capex" class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">$0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[11px] font-bold text-emerald-800 uppercase">Monthly Save</div>
+                <div id="out-monthly-savings" class="text-sm sm:text-base font-extrabold text-emerald-700 mt-0.5">$0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                <div class="text-[11px] font-bold text-amber-800 uppercase">Payback</div>
+                <div id="out-payback-years" class="text-sm sm:text-base font-extrabold text-amber-700 mt-0.5">— yrs</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- 5. INTERACTIVE VISUAL BREAKDOWN CHARTS -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-break-inside-avoid">
+      <div class="p-5 sm:p-6 border-b border-slate-100">
+        <h2 class="text-lg font-bold text-slate-900">Load &amp; Generation Analytics</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Visual breakdown of daily energy demand by category and estimated monthly solar generation vs. consumption.
+        </p>
+      </div>
+
+      <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-200/80">
+          <h3 class="text-sm font-bold text-slate-800 mb-3">Daily Energy Share by Category (Wh/day)</h3>
+          <div class="relative h-64 w-full">
+            <canvas id="categoryChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-200/80">
+          <h3 class="text-sm font-bold text-slate-800 mb-3">Monthly Solar Generation vs. Load Demand (kWh)</h3>
+          <div class="relative h-64 w-full">
+            <canvas id="monthlyYieldChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineering Disclaimer Footer -->
+    <footer class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 text-xs text-slate-500 leading-relaxed print-break-inside-avoid">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <div>
+          <strong class="text-slate-700 font-bold">Engineering Disclaimer:</strong>
+          This calculator provides preliminary sizing estimates based on user-entered appliance duty cycles, peak sun hours, system efficiency derating, and battery depth-of-discharge parameters. Actual site installations require shading analysis, conductor ampacity and voltage-drop calculations, overcurrent protection coordination, and verification by a qualified solar PV engineer or licensed installer.
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * SOLARGRID PV SIZER — APPLICATION STATE, PRESETS & CALCULATION ENGINE
+     * =========================================================================
+     */
+
+    // Quick-add appliance presets
+    const APPLIANCE_PRESETS = [
+      { name: 'LED Bulb', category: 'Lighting', watts: 10, hours: 6, surge: 1.0 },
+      { name: 'Ceiling Fan', category: 'Cooling/HVAC', watts: 65, hours: 8, surge: 1.3 },
+      { name: 'Inverter AC', category: 'Cooling/HVAC', watts: 900, hours: 6, surge: 1.3 },
+      { name: 'Refrigerator', category: 'Kitchen', watts: 150, hours: 12, surge: 2.5 },
+      { name: 'Smart TV', category: 'Electronics', watts: 100, hours: 5, surge: 1.0 },
+      { name: 'Water Pump', category: 'Pump/Motor', watts: 750, hours: 1.5, surge: 3.0 },
+      { name: 'Laptop', category: 'Electronics', watts: 65, hours: 6, surge: 1.0 },
+      { name: 'Wi-Fi Router', category: 'Electronics', watts: 12, hours: 24, surge: 1.0 }
+    ];
+
+    // Default sample home load profile so users see immediate meaningful calculations
+    const DEFAULT_APPLIANCES = [
+      { id: crypto.randomUUID(), name: 'LED Bulb', category: 'Lighting', qty: 8, watts: 10, hours: 6, surge: 1.0 },
+      { id: crypto.randomUUID(), name: 'Inverter AC', category: 'Cooling/HVAC', qty: 1, watts: 900, hours: 6, surge: 1.3 },
+      { id: crypto.randomUUID(), name: 'Refrigerator', category: 'Kitchen', qty: 1, watts: 150, hours: 14, surge: 2.5 },
+      { id: crypto.randomUUID(), name: 'Smart TV', category: 'Electronics', qty: 1, watts: 100, hours: 4, surge: 1.0 },
+      { id: crypto.randomUUID(), name: 'Wi-Fi Router', category: 'Electronics', qty: 1, watts: 12, hours: 24, surge: 1.0 }
+    ];
+
+    // Application State
+    const appState = {
+      appliances: DEFAULT_APPLIANCES.map(item => ({ ...item })),
+      editingId: null,
+      systemType: 'hybrid', // 'grid-tied' | 'hybrid' | 'off-grid'
+      psh: 4.8,
+      panelWatts: 580,
+      efficiencyPct: 80,
+      inverterMarginPct: 25,
+      voltage: 48,
+      chemistry: 'lifepo4', // 'lifepo4' | 'agm'
+      dodPct: 80,
+      autonomyDays: 1.5,
+      currency: 'USD', // 'USD' | 'PHP'
+      tariff: 0.18,
+      costPerKwp: 1350
+    };
+
+    // Chart.js instances
+    let categoryChart = null;
+    let monthlyYieldChart = null;
+
+    /**
+     * Initialize UI & Charts on DOM ready
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      renderPresetButtons();
+      updateSystemTypeButtons();
+      initCharts();
+      recalculateAll();
+    });
+
+    /**
+     * Render quick-add preset buttons
+     */
+    function renderPresetButtons() {
+      const container = document.getElementById('preset-buttons-container');
+      container.innerHTML = '';
+
+      APPLIANCE_PRESETS.forEach(preset => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 transition cursor-pointer';
+        btn.innerHTML = `<span class="text-amber-600 font-bold">+</span> ${escapeHtml(preset.name)} <span class="text-slate-400 font-normal">(${preset.watts}W)</span>`;
+        btn.onclick = () => {
+          appState.appliances.push({
+            id: crypto.randomUUID(),
+            name: preset.name,
+            category: preset.category,
+            qty: 1,
+            watts: preset.watts,
+            hours: preset.hours,
+            surge: preset.surge
+          });
+          showToast(`Added ${preset.name} (${preset.watts}W)`);
+          recalculateAll();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    /**
+     * Load a comprehensive sample home preset
+     */
+    function loadSampleHomePreset() {
+      appState.appliances = [
+        { id: crypto.randomUUID(), name: 'LED Bulb', category: 'Lighting', qty: 10, watts: 10, hours: 6, surge: 1.0 },
+        { id: crypto.randomUUID(), name: 'Ceiling Fan', category: 'Cooling/HVAC', qty: 2, watts: 65, hours: 8, surge: 1.3 },
+        { id: crypto.randomUUID(), name: 'Inverter AC', category: 'Cooling/HVAC', qty: 1, watts: 900, hours: 6, surge: 1.3 },
+        { id: crypto.randomUUID(), name: 'Refrigerator', category: 'Kitchen', qty: 1, watts: 150, hours: 14, surge: 2.5 },
+        { id: crypto.randomUUID(), name: 'Water Pump', category: 'Pump/Motor', qty: 1, watts: 750, hours: 1, surge: 3.0 },
+        { id: crypto.randomUUID(), name: 'Smart TV', category: 'Electronics', qty: 1, watts: 100, hours: 5, surge: 1.0 },
+        { id: crypto.randomUUID(), name: 'Laptop', category: 'Electronics', qty: 1, watts: 65, hours: 6, surge: 1.0 },
+        { id: crypto.randomUUID(), name: 'Wi-Fi Router', category: 'Electronics', qty: 1, watts: 12, hours: 24, surge: 1.0 }
+      ];
+      resetApplianceForm();
+      showToast('Loaded Sample Residential Load Profile');
+      recalculateAll();
+    }
+
+    /**
+     * Clear all appliances
+     */
+    function clearAllAppliances() {
+      appState.appliances = [];
+      resetApplianceForm();
+      showToast('Cleared all appliances');
+      recalculateAll();
+    }
+
+    /**
+     * Handle Add / Edit Appliance Form Submission
+     */
+    function handleApplianceSubmit(event) {
+      event.preventDefault();
+
+      const name = document.getElementById('app-name').value.trim();
+      const category = document.getElementById('app-category').value;
+      const qty = Math.max(1, parseInt(document.getElementById('app-qty').value, 10) || 1);
+      const watts = Math.max(1, parseFloat(document.getElementById('app-watts').value) || 1);
+      const hours = Math.min(24, Math.max(0.1, parseFloat(document.getElementById('app-hours').value) || 1));
+      const surge = Math.max(1.0, parseFloat(document.getElementById('app-surge').value) || 1.0);
+
+      if (!name) return;
+
+      if (appState.editingId) {
+        const idx = appState.appliances.findIndex(a => a.id === appState.editingId);
+        if (idx !== -1) {
+          appState.appliances[idx] = { id: appState.editingId, name, category, qty, watts, hours, surge };
+          showToast(`Updated "${name}"`);
+        }
+        resetApplianceForm();
+      } else {
+        appState.appliances.push({
+          id: crypto.randomUUID(),
+          name,
+          category,
+          qty,
+          watts,
+          hours,
+          surge
+        });
+        showToast(`Added "${name}"`);
+        document.getElementById('app-name').value = '';
+        document.getElementById('app-name').focus();
+      }
+
+      recalculateAll();
+    }
+
+    /**
+     * Populate form for editing an existing appliance
+     */
+    function editAppliance(id) {
+      const item = appState.appliances.find(a => a.id === id);
+      if (!item) return;
+
+      appState.editingId = id;
+      document.getElementById('app-name').value = item.name;
+      document.getElementById('app-category').value = item.category;
+      document.getElementById('app-qty').value = item.qty;
+      document.getElementById('app-watts').value = item.watts;
+      document.getElementById('app-hours').value = item.hours;
+      document.getElementById('app-surge').value = item.surge;
+
+      document.getElementById('form-mode-label').textContent = 'Editing Appliance';
+      document.getElementById('submit-btn-text').textContent = 'Save Changes';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('app-name').focus();
+    }
+
+    /**
+     * Duplicate an appliance row
+     */
+    function duplicateAppliance(id) {
+      const item = appState.appliances.find(a => a.id === id);
+      if (!item) return;
+
+      const copy = { ...item, id: crypto.randomUUID(), name: `${item.name} (Copy)` };
+      appState.appliances.push(copy);
+      showToast(`Duplicated "${item.name}"`);
+      recalculateAll();
+    }
+
+    /**
+     * Remove an appliance row
+     */
+    function removeAppliance(id) {
+      const item = appState.appliances.find(a => a.id === id);
+      appState.appliances = appState.appliances.filter(a => a.id !== id);
+      if (appState.editingId === id) {
+        resetApplianceForm();
+      }
+      if (item) showToast(`Removed "${item.name}"`);
+      recalculateAll();
+    }
+
+    /**
+     * Reset appliance form back to Add mode
+     */
+    function resetApplianceForm() {
+      appState.editingId = null;
+      document.getElementById('appliance-form').reset();
+      document.getElementById('app-qty').value = 1;
+      document.getElementById('app-watts').value = 100;
+      document.getElementById('app-hours').value = 4;
+      document.getElementById('app-surge').value = 1.0;
+      document.getElementById('form-mode-label').textContent = 'Add Custom Appliance';
+      document.getElementById('submit-btn-text').textContent = 'Add Appliance';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+    }
+
+    /**
+     * System type & configuration handlers
+     */
+    function setSystemType(type) {
+      appState.systemType = type;
+      updateSystemTypeButtons();
+      recalculateAll();
+    }
+
+    function updateSystemTypeButtons() {
+      const buttons = document.querySelectorAll('.sys-type-btn');
+      buttons.forEach(btn => {
+        const isActive = btn.dataset.sysType === appState.systemType;
+        if (isActive) {
+          btn.className =
+            'sys-type-btn p-3.5 rounded-xl border-2 border-amber-500 bg-amber-50/70 text-left transition cursor-pointer shadow-2xs';
+        } else {
+          btn.className =
+            'sys-type-btn p-3.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+        }
+      });
+
+      const batteryCard = document.getElementById('out-battery-card');
+      const batteryBadge = document.getElementById('battery-active-badge');
+      if (appState.systemType === 'grid-tied') {
+        batteryBadge.textContent = 'Optional (Grid-Tied)';
+        batteryBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700';
+        batteryCard.classList.add('opacity-60');
+      } else {
+        batteryBadge.textContent = 'Required';
+        batteryBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        batteryCard.classList.remove('opacity-60');
+      }
+    }
+
+    function syncPshFromSlider(val) {
+      const num = parseFloat(val) || 4.5;
+      appState.psh = num;
+      document.getElementById('cfg-psh').value = num.toFixed(1);
+      document.getElementById('psh-display-val').textContent = `${num.toFixed(1)} hrs/day`;
+      recalculateAll();
+    }
+
+    function syncPshFromInput(val) {
+      const num = Math.min(10, Math.max(0.5, parseFloat(val) || 4.5));
+      appState.psh = num;
+      document.getElementById('cfg-psh-slider').value = Math.min(8.5, Math.max(1.5, num));
+      document.getElementById('psh-display-val').textContent = `${num.toFixed(1)} hrs/day`;
+      recalculateAll();
+    }
+
+    function applyPshPreset(hours) {
+      appState.psh = hours;
+      document.getElementById('cfg-psh').value = hours.toFixed(1);
+      document.getElementById('cfg-psh-slider').value = hours.toFixed(1);
+      document.getElementById('psh-display-val').textContent = `${hours.toFixed(1)} hrs/day`;
+      showToast(`Set Peak Sun Hours to ${hours.toFixed(1)} hrs/day`);
+      recalculateAll();
+    }
+
+    function handleChemistryChange() {
+      const chem = document.getElementById('cfg-chemistry').value;
+      appState.chemistry = chem;
+      const dodInput = document.getElementById('cfg-dod');
+      if (chem === 'lifepo4') {
+        dodInput.value = 80;
+      } else {
+        dodInput.value = 50;
+      }
+      recalculateAll();
+    }
+
+    /**
+     * Currency & Cost Estimator handlers
+     */
+    function setCurrency(curr) {
+      if (appState.currency === curr) return;
+      appState.currency = curr;
+
+      const btnUsd = document.getElementById('btn-currency-usd');
+      const btnPhp = document.getElementById('btn-currency-php');
+      const tariffInput = document.getElementById('cfg-tariff');
+      const costInput = document.getElementById('cfg-cost-per-kwp');
+
+      if (curr === 'PHP') {
+        btnPhp.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-xs';
+        btnUsd.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+        // Typical Philippine residential defaults
+        tariffInput.value = '11.50';
+        costInput.value = '62000';
+      } else {
+        btnUsd.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-xs';
+        btnPhp.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+        // Typical USD defaults
+        tariffInput.value = '0.18';
+        costInput.value = '1350';
+      }
+
+      document.querySelectorAll('.currency-symbol').forEach(el => {
+        el.textContent = curr === 'PHP' ? '₱' : '$';
+      });
+
+      recalculateAll();
+    }
+
+    function toggleCostEstimator() {
+      const checked = document.getElementById('toggle-cost-estimator').checked;
+      const body = document.getElementById('cost-estimator-body');
+      body.classList.toggle('hidden', !checked);
+    }
+
+    /**
+     * Core PV Sizing & Financial Calculation Engine
+     */
+    function recalculateAll() {
+      // Read numeric configs safely
+      appState.panelWatts = Math.max(50, parseFloat(document.getElementById('cfg-panel-watts').value) || 580);
+      appState.efficiencyPct = Math.min(99, Math.max(30, parseFloat(document.getElementById('cfg-efficiency').value) || 80));
+      appState.inverterMarginPct = Math.max(0, parseFloat(document.getElementById('cfg-inverter-margin').value) || 25);
+      appState.voltage = parseInt(document.getElementById('cfg-voltage').value, 10) || 48;
+      appState.chemistry = document.getElementById('cfg-chemistry').value;
+      appState.dodPct = Math.min(95, Math.max(15, parseFloat(document.getElementById('cfg-dod').value) || 80));
+      appState.autonomyDays = Math.max(0.25, parseFloat(document.getElementById('cfg-autonomy').value) || 1);
+      appState.tariff = Math.max(0, parseFloat(document.getElementById('cfg-tariff').value) || 0);
+      appState.costPerKwp = Math.max(0, parseFloat(document.getElementById('cfg-cost-per-kwp').value) || 0);
+
+      // 1. Aggregate Load Metrics
+      let totalDailyWh = 0;
+      let peakRunningW = 0;
+      let maxSurgePeakW = 0;
+      const categoryWhMap = {
+        'Lighting': 0,
+        'Cooling/HVAC': 0,
+        'Kitchen': 0,
+        'Electronics': 0,
+        'Pump/Motor': 0,
+        'Other': 0
+      };
+
+      appState.appliances.forEach(app => {
+        const runningW = app.qty * app.watts;
+        const dailyWh = runningW * app.hours;
+        // Surge peak: one unit starting on top of remaining running load
+        const surgeForThisGroup = runningW + app.watts * Math.max(0, app.surge - 1);
+
+        totalDailyWh += dailyWh;
+        peakRunningW += runningW;
+        if (surgeForThisGroup > maxSurgePeakW) {
+          maxSurgePeakW = surgeForThisGroup;
+        }
+
+        const cat = categoryWhMap[app.category] !== undefined ? app.category : 'Other';
+        categoryWhMap[cat] += dailyWh;
+      });
+
+      const totalDailyKwh = totalDailyWh / 1000;
+
+      // 2. PV Array Sizing
+      const effDecimal = appState.efficiencyPct / 100;
+      const rawRequiredWatts = appState.psh > 0 ? totalDailyWh / (appState.psh * effDecimal) : 0;
+      const rawRequiredKwp = rawRequiredWatts / 1000;
+
+      const panelCount = rawRequiredWatts > 0 ? Math.ceil(rawRequiredWatts / appState.panelWatts) : 0;
+      const actualArrayWatts = panelCount * appState.panelWatts;
+      const actualArrayKwp = actualArrayWatts / 1000;
+
+      // Roof area estimate (~2.35 m² per ~550-580W panel, scaled gently by panel wattage)
+      const areaPerPanelSqM = Math.max(1.2, (appState.panelWatts / 580) * 2.38);
+      const totalRoofSqM = panelCount * areaPerPanelSqM;
+      const totalRoofSqFt = totalRoofSqM * 10.7639;
+
+      // 3. Inverter Sizing
+      // Base demand is greater of peak running watts or surge peak watts, plus margin
+      const baseDemandW = Math.max(peakRunningW, maxSurgePeakW);
+      const marginMultiplier = 1 + appState.inverterMarginPct / 100;
+      const recommendedInverterW = baseDemandW > 0 ? Math.ceil((baseDemandW * marginMultiplier) / 100) * 100 : 0;
+      const recommendedInverterKw = recommendedInverterW / 1000;
+
+      // 4. Battery Bank Sizing
+      const dodDecimal = appState.dodPct / 100;
+      // Account for ~90% inverter/battery discharge conversion efficiency
+      const batterySystemLossFactor = 0.90;
+      const usableEnergyNeededWh = totalDailyWh * appState.autonomyDays;
+      const totalBatteryWh = usableEnergyNeededWh > 0 ? usableEnergyNeededWh / (dodDecimal * batterySystemLossFactor) : 0;
+      const totalBatteryKwh = totalBatteryWh / 1000;
+      const usableBatteryKwh = (totalBatteryWh * dodDecimal) / 1000;
+      const batteryAh = appState.voltage > 0 ? Math.ceil(totalBatteryWh / appState.voltage) : 0;
+
+      // 5. Energy Production Estimates
+      const monthlyKwh = actualArrayKwp * appState.psh * effDecimal * 30;
+      const annualKwh = actualArrayKwp * appState.psh * effDecimal * 365;
+
+      // 6. Cost & Bill Offset Estimates
+      const estCapex = actualArrayKwp * appState.costPerKwp;
+      const monthlySavings = monthlyKwh * appState.tariff;
+      const annualSavings = annualKwh * appState.tariff;
+      const paybackYears = annualSavings > 0 ? estCapex / annualSavings : null;
+
+      // Update Table & All UI Readouts
+      renderApplianceTable();
+      updateUiOutputs({
+        totalDailyWh,
+        totalDailyKwh,
+        peakRunningW,
+        maxSurgePeakW,
+        rawRequiredKwp,
+        panelCount,
+        actualArrayKwp,
+        totalRoofSqM,
+        totalRoofSqFt,
+        recommendedInverterW,
+        recommendedInverterKw,
+        batteryAh,
+        totalBatteryKwh,
+        usableBatteryKwh,
+        monthlyKwh,
+        annualKwh,
+        estCapex,
+        monthlySavings,
+        paybackYears
+      });
+
+      updateCharts(categoryWhMap, totalDailyKwh, monthlyKwh);
+    }
+
+    /**
+     * Render appliances in table
+     */
+    function renderApplianceTable() {
+      const tbody = document.getElementById('appliance-table-body');
+      tbody.innerHTML = '';
+
+      if (appState.appliances.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 px-4 text-center text-sm text-slate-500">
+              No appliances in your load list yet. Click a preset above or add a custom appliance.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      appState.appliances.forEach(item => {
+        const runningW = item.qty * item.watts;
+        const dailyWh = runningW * item.hours;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/30 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-3 sm:px-4">
+            <div class="font-semibold text-slate-900">${escapeHtml(item.name)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(item.category)}</div>
+          </td>
+          <td class="py-3 px-2 text-center font-semibold text-slate-700">${item.qty}</td>
+          <td class="py-3 px-2 text-right font-medium text-slate-700">${item.watts}W</td>
+          <td class="py-3 px-2 text-right font-medium text-slate-700">${item.hours}h</td>
+          <td class="py-3 px-2 text-right">
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-semibold ${
+              item.surge > 1 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'
+            }">${item.surge.toFixed(1)}x</span>
+          </td>
+          <td class="py-3 px-3 text-right font-bold text-slate-900">${Math.round(dailyWh).toLocaleString()}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap no-print">
+            <button
+              type="button"
+              onclick="editAppliance('${item.id}')"
+              class="p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+              title="Edit"
+              aria-label="Edit ${escapeHtml(item.name)}"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+              </svg>
+            </button>
+            <button
+              type="button"
+              onclick="duplicateAppliance('${item.id}')"
+              class="p-1.5 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 transition cursor-pointer"
+              title="Duplicate"
+              aria-label="Duplicate ${escapeHtml(item.name)}"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+            <button
+              type="button"
+              onclick="removeAppliance('${item.id}')"
+              class="p-1.5 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+              title="Remove"
+              aria-label="Remove ${escapeHtml(item.name)}"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+              </svg>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /**
+     * Update all KPI & Sizing Output DOM elements
+     */
+    function updateUiOutputs(data) {
+      document.getElementById('kpi-daily-kwh').textContent = data.totalDailyKwh.toFixed(2);
+      document.getElementById('kpi-daily-wh').textContent = `${Math.round(data.totalDailyWh).toLocaleString()} Wh / day total consumption`;
+      document.getElementById('kpi-peak-watts').textContent = Math.round(data.peakRunningW).toLocaleString();
+      document.getElementById('kpi-surge-watts').textContent = Math.round(data.maxSurgePeakW).toLocaleString();
+      document.getElementById('kpi-rec-kwp').textContent = data.actualArrayKwp.toFixed(2);
+      document.getElementById('kpi-panel-count-sub').textContent =
+        `${data.panelCount} × ${appState.panelWatts}W panels (${data.rawRequiredKwp.toFixed(2)} kWp raw)`;
+
+      const modeLabels = {
+        'grid-tied': 'Grid-Tied',
+        'hybrid': 'Hybrid Solar',
+        'off-grid': 'Off-Grid'
+      };
+      document.getElementById('out-sys-mode-pill').textContent = modeLabels[appState.systemType] || 'Solar';
+
+      // Array details
+      document.getElementById('out-panel-count').textContent = data.panelCount;
+      document.getElementById('out-panel-spec').textContent = `× ${appState.panelWatts}W monocrystalline panels`;
+      document.getElementById('out-actual-kwp').textContent = `${data.actualArrayKwp.toFixed(2)} kWp`;
+      document.getElementById('out-raw-kwp').textContent = `${data.rawRequiredKwp.toFixed(2)} kWp`;
+      document.getElementById('out-roof-area').textContent =
+        `${data.totalRoofSqM.toFixed(1)} m² (${Math.round(data.totalRoofSqFt).toLocaleString()} ft²)`;
+
+      // Inverter details
+      document.getElementById('out-inverter-kw').textContent = `${data.recommendedInverterKw.toFixed(1)} kW`;
+      document.getElementById('out-inverter-w').textContent = `(${data.recommendedInverterW.toLocaleString()} W)`;
+      document.getElementById('out-inverter-type').textContent =
+        appState.systemType === 'grid-tied' ? 'Grid-Tie String/Micro' :
+        appState.systemType === 'hybrid' ? 'Hybrid Pure Sine' : 'Off-Grid Pure Sine';
+      document.getElementById('out-inverter-note').textContent =
+        `Includes ${appState.inverterMarginPct}% safety margin over ${Math.max(data.peakRunningW, data.maxSurgePeakW).toLocaleString()}W peak/surge demand.`;
+
+      // Battery details
+      document.getElementById('out-battery-ah').textContent = `${data.batteryAh.toLocaleString()} Ah`;
+      document.getElementById('out-battery-v').textContent = `@ ${appState.voltage}V`;
+      document.getElementById('out-battery-kwh').textContent = `${data.totalBatteryKwh.toFixed(2)} kWh`;
+      document.getElementById('out-battery-usable-kwh').textContent = `${data.usableBatteryKwh.toFixed(2)} kWh`;
+      document.getElementById('out-dod-label').textContent = `${appState.dodPct}%`;
+
+      const chemText = appState.chemistry === 'lifepo4' ? 'LiFePO4' : 'Lead-Acid/AGM';
+      const seriesCount = Math.max(1, Math.round(appState.voltage / 12));
+      document.getElementById('out-battery-config-tip').textContent =
+        `Topology guide: ${seriesCount}S string(s) for ${appState.voltage}V bus (${chemText}, ${appState.autonomyDays}d autonomy).`;
+
+      // Monthly & Annual Generation
+      document.getElementById('out-monthly-kwh').textContent = `${Math.round(data.monthlyKwh).toLocaleString()} kWh`;
+      document.getElementById('out-annual-kwh').textContent = `${Math.round(data.annualKwh).toLocaleString()} kWh`;
+
+      // Cost & Savings
+      document.getElementById('out-est-capex').textContent = formatMoney(data.estCapex);
+      document.getElementById('out-monthly-savings').textContent = formatMoney(data.monthlySavings);
+      document.getElementById('out-payback-years').textContent =
+        data.paybackYears !== null && isFinite(data.paybackYears)
+          ? `${data.paybackYears.toFixed(1)} yrs`
+          : '— yrs';
+    }
+
+    /**
+     * Initialize & Update Chart.js visualizations
+     */
+    function initCharts() {
+      const catCtx = document.getElementById('categoryChartCanvas').getContext('2d');
+      const yieldCtx = document.getElementById('monthlyYieldChartCanvas').getContext('2d');
+
+      categoryChart = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Lighting', 'Cooling/HVAC', 'Kitchen', 'Electronics', 'Pump/Motor', 'Other'],
+          datasets: [{
+            data: [0, 0, 0, 0, 0, 0],
+            backgroundColor: [
+              '#f59e0b',
+              '#0ea5e9',
+              '#10b981',
+              '#6366f1',
+              '#f43f5e',
+              '#94a3b8'
+            ],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } }
+            }
+          }
+        }
+      });
+
+      monthlyYieldChart = new Chart(yieldCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+          datasets: [
+            {
+              label: 'Est. Solar Generation (kWh)',
+              data: Array(12).fill(0),
+              backgroundColor: '#f59e0b',
+              borderRadius: 6
+            },
+            {
+              label: 'Monthly Load Demand (kWh)',
+              data: Array(12).fill(0),
+              backgroundColor: '#1e293b',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { font: { family: 'Inter', size: 11 } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              ticks: { font: { family: 'Inter', size: 11 } },
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function updateCharts(categoryWhMap, totalDailyKwh, avgMonthlyKwh) {
+      if (!categoryChart || !monthlyYieldChart) return;
+
+      const labels = Object.keys(categoryWhMap);
+      categoryChart.data.labels = labels;
+      categoryChart.data.datasets[0].data = labels.map(k => Math.round(categoryWhMap[k]));
+      categoryChart.update();
+
+      // Subtle seasonal variation around annual average for visual realism
+      const seasonalFactors = [0.90, 0.96, 1.06, 1.12, 1.10, 1.02, 0.96, 0.95, 0.98, 0.97, 0.92, 0.88];
+      const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      const baseDailyGen = avgMonthlyKwh / 30;
+
+      monthlyYieldChart.data.datasets[0].data = seasonalFactors.map((factor, idx) =>
+        Math.round(baseDailyGen * factor * daysInMonth[idx])
+      );
+      monthlyYieldChart.data.datasets[1].data = daysInMonth.map(days =>
+        Math.round(totalDailyKwh * days)
+      );
+      monthlyYieldChart.update();
+    }
+
+    /**
+     * Copy summary text report to clipboard
+     */
+    function copySummaryReport() {
+      const dailyKwh = document.getElementById('kpi-daily-kwh').textContent;
+      const peakW = document.getElementById('kpi-peak-watts').textContent;
+      const surgeW = document.getElementById('kpi-surge-watts').textContent;
+      const actualKwp = document.getElementById('out-actual-kwp').textContent;
+      const panelSpec = `${document.getElementById('out-panel-count').textContent} ${document.getElementById('out-panel-spec').textContent}`;
+      const invKw = document.getElementById('out-inverter-kw').textContent;
+      const batAh = document.getElementById('out-battery-ah').textContent;
+      const batV = document.getElementById('out-battery-v').textContent;
+      const batKwh = document.getElementById('out-battery-kwh').textContent;
+      const monthlyKwh = document.getElementById('out-monthly-kwh').textContent;
+      const capex = document.getElementById('out-est-capex').textContent;
+      const payback = document.getElementById('out-payback-years').textContent;
+
+      const reportText = [
+        '=== SOLARGRID PV SYSTEM SIZING SUMMARY ===',
+        `System Type: ${document.getElementById('out-sys-mode-pill').textContent}`,
+        `Peak Sun Hours: ${appState.psh.toFixed(1)} hrs/day | Efficiency: ${appState.efficiencyPct}%`,
+        `Daily Load: ${dailyKwh} kWh/day | Peak Running: ${peakW} W | Surge Peak: ${surgeW} W`,
+        `Recommended PV Array: ${actualKwp} (${panelSpec})`,
+        `Recommended Inverter: ${invKw}`,
+        `Recommended Battery Bank: ${batAh} ${batV} (${batKwh} total)`,
+        `Estimated Monthly Yield: ${monthlyKwh}`,
+        `Estimated CapEx: ${capex} | Simple Payback: ${payback}`,
+        'Note: Preliminary estimate; verify with a licensed solar engineer.'
+      ].join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = reportText;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'absolute';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('Sizing summary copied to clipboard');
+      } catch (err) {
+        showToast('Could not copy automatically; use Print instead');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    /**
+     * Helper formatters & toast notification
+     */
+    function formatMoney(amount) {
+      const symbol = appState.currency === 'PHP' ? '₱' : '$';
+      const rounded = Math.round(amount);
+      return `${symbol}${rounded.toLocaleString()}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = message;
+      banner.classList.remove('hidden');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2600);
+    }
+  </script>
+</body>
+</html>
